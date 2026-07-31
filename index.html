@@ -157,17 +157,12 @@
   }
 
   #diaTable td, #diaTable th{white-space:nowrap;}
-  #diaTable .sentidoSelect{
-    border:1.5px solid var(--sand-line); border-radius:7px; padding:6px 8px;
-    font-size:0.82rem; font-family:'Inter',sans-serif; color:var(--ink); background:var(--white);
-    min-width:150px;
-  }
-  #diaTable .sentidoSelect.filled{border-color:var(--teal); background:#eef7f8;}
+  #diaTable td.sentido-label{color:var(--ink); font-size:0.85rem; font-weight:600;}
   #diaTable .rowCount{
     width:44px; text-align:center; border:1.5px solid var(--sand-line); border-radius:7px;
     padding:6px 4px; font-size:0.85rem; font-family:'Inter',sans-serif;
   }
-  #diaTable .rowCount:focus, #diaTable .sentidoSelect:focus{outline:none; border-color:var(--teal);}
+  #diaTable .rowCount:focus{outline:none; border-color:var(--teal);}
   #diaTable .rowTotal{font-weight:700; color:var(--navy); text-align:right;}
   #diaTable tr.linha-preenchida{background:#fbf8f0;}
   #diaTable td.horario-label{font-weight:700; color:var(--navy); font-family:'Manrope',sans-serif;}
@@ -192,7 +187,7 @@
   <!-- NOVO LANÇAMENTO -->
   <section id="tab-novo">
     <div class="card" id="editarCard">
-      <h2>Registrar viagens do dia<span class="sub">Escolha a data — os horários certos (dia útil ou fim de semana) aparecem automaticamente. Pode preencher só os horários que já aconteceram e completar o resto depois — não precisa preencher tudo de uma vez. Se esse dia já tiver algo salvo, os valores aparecem prontos para conferir ou corrigir.</span></h2>
+      <h2>Registrar viagens do dia</h2>
 
       <div class="row">
         <div class="field">
@@ -383,15 +378,9 @@ function buildDiaTableRows(duFds){
   const schedule = [...(duFds === 'FDS' ? FDS_SCHEDULE : DU_SCHEDULE)]
     .sort((a,b)=>toMinutes(a.horario)-toMinutes(b.horario));
   diaTableBody.innerHTML = schedule.map(item=>{
-    return `<tr data-horario="${item.horario}" data-sentido-padrao="${item.sentido}">
+    return `<tr data-horario="${item.horario}" data-sentido="${item.sentido}">
       <td class="horario-label">${item.horario}</td>
-      <td>
-        <select class="sentidoSelect">
-          <option value="" disabled selected>Selecionar</option>
-          <option value="Ida (Lagoa/Costa)">Ida (Lagoa/Costa)</option>
-          <option value="Volta (Costa/Lagoa)">Volta (Costa/Lagoa)</option>
-        </select>
-      </td>
+      <td class="sentido-label">${item.sentido}</td>
       ${COUNT_FIELDS.map(f=>`<td><input type="text" inputmode="numeric" pattern="[0-9]*" class="rowCount" data-field="${f.key}" value="0"></td>`).join('')}
       <td class="rowTotal">0</td>
     </tr>`;
@@ -421,18 +410,9 @@ async function loadDayIntoTable(){
   buildDiaTableRows(duFds);
   const dayEntries = await listEntriesByDateRemote(fData.value);
 
-  // Alguns horários (ex.: 21:30 no DU, 08:00 no FDS) têm duas linhas na tabela
-  // (uma Ida, uma Volta). Para preencher cada uma corretamente, primeiro tenta
-  // casar pelo sentido salvo; se não achar, usa a próxima linha livre com o mesmo horário.
-  const claimed = new Set();
   dayEntries.forEach(entry=>{
-    const candidatos = Array.from(diaTableBody.querySelectorAll(`tr[data-horario="${entry.horario}"]`))
-      .filter(r=>!claimed.has(r));
-    let row = candidatos.find(r=> r.dataset.sentidoPadrao === entry.sentido);
-    if(!row) row = candidatos[0];
+    const row = diaTableBody.querySelector(`tr[data-horario="${entry.horario}"][data-sentido="${entry.sentido}"]`);
     if(!row) return;
-    claimed.add(row);
-    if(entry.sentido) row.querySelector('.sentidoSelect').value = entry.sentido;
     COUNT_FIELDS.forEach(f=>{
       const input = row.querySelector(`.rowCount[data-field="${f.key}"]`);
       if(input) input.value = entry[f.key] || 0;
@@ -452,9 +432,17 @@ fData.addEventListener('change', ()=>{
 function collectItems(){
   const items = [];
   diaTableBody.querySelectorAll('tr').forEach(row=>{
-    const sentido = row.querySelector('.sentidoSelect').value;
-    if(!sentido) return; // horário ainda não preenchido — pula, pode ser feito depois
     const horario = row.dataset.horario;
+    const sentido = row.dataset.sentido;
+    const counts = {};
+    let total = 0;
+    COUNT_FIELDS.forEach(f=>{
+      const input = row.querySelector(`.rowCount[data-field="${f.key}"]`);
+      const v = Number(input.value || 0);
+      counts[f.key] = v;
+      total += v;
+    });
+    if(total === 0) return; // horário ainda não preenchido — pula, pode ser feito depois
     const entry = {
       id: Date.now().toString(36)+Math.random().toString(36).slice(2,7)+'-'+horario.replace(':',''),
       data: fData.value,
@@ -462,13 +450,10 @@ function collectItems(){
       duFds: duFdsDe(fData.value),
       horario: horario,
       sentido: sentido,
-      criadoEm: new Date().toISOString()
+      criadoEm: new Date().toISOString(),
+      ...counts,
+      total
     };
-    COUNT_FIELDS.forEach(f=>{
-      const input = row.querySelector(`.rowCount[data-field="${f.key}"]`);
-      entry[f.key] = Number(input.value || 0);
-    });
-    entry.total = COUNT_FIELDS.reduce((s,f)=>s+entry[f.key],0);
     items.push(entry);
   });
   return items;
@@ -498,7 +483,7 @@ document.getElementById('btnRevisarDia').addEventListener('click', ()=>{
 
   const items = collectItems();
   if(items.length === 0){
-    showToast('Preencha o sentido de pelo menos um horário antes de continuar.', true);
+    showToast('Preencha a quantidade de passageiros de pelo menos um horário antes de continuar.', true);
     return;
   }
 
