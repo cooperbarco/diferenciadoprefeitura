@@ -351,9 +351,9 @@ async function upsertDayRemote(dateISO, items){
       body: JSON.stringify({action:'upsertDay', data: dateISO, items})
     });
     const data = await res.json();
-    return !!data.ok;
+    return {ok: !!data.ok, error: data.error || null};
   }catch(e){
-    return false;
+    return {ok: false, error: null};
   }
 }
 
@@ -498,11 +498,38 @@ document.getElementById('btnConfirmarSalvar').addEventListener('click', async ()
   const items = collectItems();
   const btn = document.getElementById('btnConfirmarSalvar');
   btn.disabled = true;
-  const ok = await upsertDayRemote(fData.value, items);
-  btn.disabled = false;
+  btn.textContent = 'Salvando...';
+  const resultado = await upsertDayRemote(fData.value, items);
 
-  if(ok){
+  if(resultado.ok){
+    btn.disabled = false;
+    btn.textContent = '✓ Confirmar e salvar o dia';
     showToast(`Dia salvo com sucesso! (${items.length} horário${items.length>1?'s':''})`);
+    mostrarEdicao();
+    await loadDayIntoTable();
+    return;
+  }
+
+  if(resultado.error){
+    btn.disabled = false;
+    btn.textContent = '✓ Confirmar e salvar o dia';
+    showToast('O sistema está ocupado agora — espere alguns segundos e tente de novo.', true);
+    return;
+  }
+
+  // A resposta não chegou (erro de rede/conexão), mas o Google pode ter
+  // recebido e gravado mesmo assim. Antes de deixar tentar de novo (o que
+  // criaria duplicidade), confere direto na planilha se os dados já estão lá.
+  btn.textContent = 'Conferindo se já foi salvo...';
+  const verificacao = await listEntriesByDateRemote(fData.value);
+  const jaSalvou = items.every(it => verificacao.some(v =>
+    v.horario === it.horario && v.sentido === it.sentido && Number(v.total) === it.total
+  ));
+  btn.disabled = false;
+  btn.textContent = '✓ Confirmar e salvar o dia';
+
+  if(jaSalvou){
+    showToast(`Dia salvo com sucesso! (a confirmação demorou, mas os dados já estavam gravados)`);
     mostrarEdicao();
     await loadDayIntoTable();
   }else{
