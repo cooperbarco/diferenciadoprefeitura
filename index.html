@@ -449,9 +449,9 @@ async function statusDoMesRemote(ano, mes){
   try{
     const res = await fetch(APPS_SCRIPT_URL + '?action=statusByMonth&month=' + ano + '-' + pad(mes+1));
     const data = await res.json();
-    return (data && typeof data === 'object' && !Array.isArray(data) && !data.error) ? data : {};
+    return (data && typeof data === 'object' && !Array.isArray(data) && !data.error) ? data : null;
   }catch(e){
-    return {};
+    return null; // null = não conseguiu consultar (não marca nada como faltando)
   }
 }
 async function upsertDayRemote(dateISO, items){
@@ -483,6 +483,9 @@ const diaStatusMsg = document.getElementById('diaStatusMsg');
 const diaTableBody = document.getElementById('diaTableBody');
 const MESES = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
 let calAno, calMes, calStatus = {};
+let calStatusOk = false; // só marca "falta lançar" depois de consultar a planilha
+// Dias antes desta data não são cobrados (início dos lançamentos na planilha)
+const INICIO_LANCAMENTOS = '2026-07-16';
 let diaCarregado = false; // só deixa enviar depois de confirmar o que já foi lançado
 
 function hojeISO(){ return toISODate(new Date()); }
@@ -509,7 +512,8 @@ async function renderCalendario(buscarStatus){
     if(iso === fData.value) cls.push('sel');
     const total = scheduleDe(iso).length;
     const feitos = calStatus[iso] || 0;
-    const st = feitos >= total ? 'completo' : (feitos > 0 ? 'parcial' : '');
+    const cobrar = calStatusOk && iso < hojeS && iso >= INICIO_LANCAMENTOS;
+    const st = feitos >= total ? 'completo' : ((feitos > 0 || cobrar) ? 'parcial' : '');
 
     const titulo = (tipo==='FERIADO' ? nomeFeriado(iso)+' · ' : '') + feitos+' de '+total+' horários lançados';
     html += `<div class="${cls.join(' ')}" data-iso="${iso}" title="${titulo}">${d}${st?`<span class="st ${st}"></span>`:''}</div>`;
@@ -522,14 +526,14 @@ async function renderCalendario(buscarStatus){
   if(buscarStatus){
     const ano = calAno, mes = calMes;
     const st = await statusDoMesRemote(ano, mes);
-    if(ano === calAno && mes === calMes){ calStatus = st; renderCalendario(false); }
+    if(ano === calAno && mes === calMes){ calStatus = st || {}; calStatusOk = !!st; renderCalendario(false); }
   }
 }
 function mudarMes(delta){
   calMes += delta;
   if(calMes < 0){ calMes = 11; calAno--; }
   if(calMes > 11){ calMes = 0; calAno++; }
-  calStatus = {};
+  calStatus = {}; calStatusOk = false;
   renderCalendario(true);
 }
 document.getElementById('calPrev').addEventListener('click', ()=>mudarMes(-1));
