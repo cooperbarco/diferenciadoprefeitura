@@ -187,6 +187,10 @@
   .cal-day.parcial{color:#d1361f; font-weight:800;}
   .cal-day.futuro{opacity:0.35; cursor:not-allowed;}
   .cal-day.sel{outline:2.5px solid var(--navy); outline-offset:1px;}
+  .alerta-dup{display:none; margin:0 0 16px; padding:14px 16px; border-radius:10px; background:#fdecea; border:2px solid #d1361f; color:#7f1d12; font-size:0.9rem;}
+  .alerta-dup.show{display:block;}
+  .alerta-dup b{display:block; font-family:'Manrope',sans-serif; font-size:1rem; margin-bottom:4px;}
+  .alerta-dup ul{margin:6px 0 0 18px; padding:0;}
   .cal-legend{display:flex; flex-wrap:wrap; gap:8px 18px; margin-top:12px; padding-top:10px; border-top:1px solid #eee2cc; font-size:0.78rem; color:var(--ink);}
   .cal-legend span{display:flex; align-items:center; gap:6px;}
   .cal-legend .sw{width:16px; height:16px; border-radius:4px;}
@@ -242,6 +246,7 @@
         <span style="font-size:0.78rem;color:var(--muted);" id="diaStatusMsg"></span>
       </div>
 
+      <div class="alerta-dup" id="alertaDup"></div>
       <div class="table-wrap" style="max-height:none;">
         <table id="diaTable">
           <thead>
@@ -533,6 +538,7 @@ document.getElementById('calNext').addEventListener('click', ()=>mudarMes(1));
 function selecionarDia(iso){
   if(iso > hojeISO()){ showToast('Não é possível lançar um dia que ainda não chegou.', true); return; }
   fData.value = iso;
+  esconderAlertaDuplicado();
   mostrarEdicao();
   renderCalendario(false);
   updateDateBadges();
@@ -699,10 +705,44 @@ document.getElementById('btnVoltarCorrigir').addEventListener('click', ()=>{
   mostrarEdicao();
 });
 
+function mostrarAlertaDuplicado(lista){
+  const el = document.getElementById('alertaDup');
+  el.innerHTML = `<b>⚠ Lançamento duplicado bloqueado</b>
+    Os horários abaixo já estavam lançados na planilha para ${formatBR(fData.value)} e <u>não foram enviados de novo</u>.
+    Eles agora aparecem travados na tabela. Se algum número estiver errado, avise a Mari para corrigir na planilha.
+    <ul>${lista.map(k=>{const [h,sen]=k.split('|'); return `<li>${h} · ${sen}</li>`;}).join('')}</ul>`;
+  el.classList.add('show');
+  el.scrollIntoView({behavior:'smooth', block:'center'});
+}
+function esconderAlertaDuplicado(){
+  document.getElementById('alertaDup').classList.toggle('show', false);
+}
+
 document.getElementById('btnConfirmarSalvar').addEventListener('click', async ()=>{
   const items = collectItems();
   const btn = document.getElementById('btnConfirmarSalvar');
   btn.disabled = true;
+  btn.textContent = 'Conferindo na planilha...';
+
+  // Confere na planilha, logo antes de salvar, se alguém já lançou algum desses horários
+  const atuais = await listEntriesByDateRemote(fData.value);
+  if(atuais === null){
+    btn.disabled = false;
+    btn.textContent = '✓ Confirmar e salvar o dia';
+    showToast('Não foi possível conferir a planilha. Verifique a internet e tente de novo.', true);
+    return;
+  }
+  const existentes = new Set(atuais.map(v=>chave(v.horario, v.sentido)));
+  const repetidos = items.filter(it=>existentes.has(chave(it.horario, it.sentido))).map(it=>chave(it.horario, it.sentido));
+  if(repetidos.length){
+    btn.disabled = false;
+    btn.textContent = '✓ Confirmar e salvar o dia';
+    mostrarEdicao();
+    await loadDayIntoTable();
+    mostrarAlertaDuplicado(repetidos);
+    return; // nada é enviado: a pessoa revê o que falta e envia de novo
+  }
+
   btn.textContent = 'Salvando...';
   const resultado = await upsertDayRemote(fData.value, items);
 
@@ -710,13 +750,14 @@ document.getElementById('btnConfirmarSalvar').addEventListener('click', async ()
     btn.disabled = false;
     btn.textContent = '✓ Confirmar e salvar o dia';
     const salvos = items.length - resultado.duplicados.length;
+    mostrarEdicao();
+    await loadDayIntoTable();
     if(resultado.duplicados.length){
-      showToast(`${salvos} horário(s) salvos. ${resultado.duplicados.length} já tinham sido lançados por outra pessoa e foram ignorados.`, true);
+      mostrarAlertaDuplicado(resultado.duplicados);
+      if(salvos > 0) showToast(`${salvos} horário(s) salvos. Veja o aviso de duplicados.`, true);
     }else{
       showToast(`Dia salvo com sucesso! (${salvos} horário${salvos>1?'s':''})`);
     }
-    mostrarEdicao();
-    await loadDayIntoTable();
     return;
   }
 
