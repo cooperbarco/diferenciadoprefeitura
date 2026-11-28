@@ -317,39 +317,24 @@ const DU_SCHEDULE = [
   {horario:'14:00', sentido:'Volta (Costa/Lagoa)'},
   {horario:'21:30', sentido:'Volta (Costa/Lagoa)'}
 ];
-const FDS_SCHEDULE = [
-  {horario:'08:00', sentido:'Ida (Lagoa/Costa)'},
-  {horario:'09:00', sentido:'Ida (Lagoa/Costa)'},
-  {horario:'16:00', sentido:'Ida (Lagoa/Costa)'},
-  {horario:'17:10', sentido:'Ida (Lagoa/Costa)'},
-  {horario:'18:40', sentido:'Ida (Lagoa/Costa)'},
-  {horario:'20:00', sentido:'Ida (Lagoa/Costa)'},
-  {horario:'22:00', sentido:'Ida (Lagoa/Costa)'},
-  {horario:'06:00', sentido:'Volta (Costa/Lagoa)'},
-  {horario:'07:15', sentido:'Volta (Costa/Lagoa)'},
-  {horario:'08:00', sentido:'Volta (Costa/Lagoa)'},
-  {horario:'09:40', sentido:'Volta (Costa/Lagoa)'},
-  {horario:'10:30', sentido:'Volta (Costa/Lagoa)'},
-  {horario:'11:30', sentido:'Volta (Costa/Lagoa)'},
-  {horario:'21:00', sentido:'Volta (Costa/Lagoa)'}
-];
 // Grade usada em TODO feriado (informada pela cooperativa)
-const FERIADO_SCHEDULE = [
+const FERIADO_SCHEDULE = [ // na mesma ordem da planilha de balanço
+  {horario:'06:00', sentido:'Volta (Costa/Lagoa)'},
   {horario:'08:00', sentido:'Ida (Lagoa/Costa)'},
+  {horario:'07:15', sentido:'Volta (Costa/Lagoa)'},
+  {horario:'08:00', sentido:'Volta (Costa/Lagoa)'},
   {horario:'10:00', sentido:'Ida (Lagoa/Costa)'},
+  {horario:'09:40', sentido:'Volta (Costa/Lagoa)'},
+  {horario:'10:30', sentido:'Volta (Costa/Lagoa)'},
+  {horario:'11:30', sentido:'Volta (Costa/Lagoa)'},
   {horario:'16:00', sentido:'Ida (Lagoa/Costa)'},
   {horario:'17:10', sentido:'Ida (Lagoa/Costa)'},
   {horario:'18:40', sentido:'Ida (Lagoa/Costa)'},
   {horario:'20:00', sentido:'Ida (Lagoa/Costa)'},
-  {horario:'22:00', sentido:'Ida (Lagoa/Costa)'},
-  {horario:'06:00', sentido:'Volta (Costa/Lagoa)'},
-  {horario:'07:15', sentido:'Volta (Costa/Lagoa)'},
-  {horario:'08:00', sentido:'Volta (Costa/Lagoa)'},
-  {horario:'09:40', sentido:'Volta (Costa/Lagoa)'},
-  {horario:'10:30', sentido:'Volta (Costa/Lagoa)'},
-  {horario:'11:30', sentido:'Volta (Costa/Lagoa)'},
-  {horario:'21:00', sentido:'Volta (Costa/Lagoa)'}
+  {horario:'21:00', sentido:'Volta (Costa/Lagoa)'},
+  {horario:'22:00', sentido:'Ida (Lagoa/Costa)'}
 ];
+const FDS_SCHEDULE = FERIADO_SCHEDULE; // sábado e domingo usam a mesma grade do feriado
 
 // ---------- Feriados (mesma lista da aba CRONOGRAMA da planilha de balanço) ----------
 // Datas fixas (MM-DD)
@@ -392,10 +377,11 @@ function nomeFeriado(s){
   return feriadosDoAno(parseISODate(s).getFullYear())[s] || null;
 }
 // 'DU', 'FDS' ou 'FERIADO'
+// Feriado só conta de segunda a sexta; sábado e domingo continuam fim de semana.
 function tipoDia(s){
-  if(nomeFeriado(s)) return 'FERIADO';
   const dow = parseISODate(s).getDay();
-  return (dow === 0 || dow === 6) ? 'FDS' : 'DU';
+  if(dow === 0 || dow === 6) return 'FDS';
+  return nomeFeriado(s) ? 'FERIADO' : 'DU';
 }
 function scheduleDe(s){
   const t = tipoDia(s);
@@ -517,7 +503,7 @@ async function renderCalendario(buscarStatus){
     const total = scheduleDe(iso).length;
     const feitos = calStatus[iso] || 0;
     const st = feitos >= total ? 'completo' : (feitos > 0 ? 'parcial' : '');
-    const titulo = (nomeFeriado(iso) ? nomeFeriado(iso)+' · ' : '') + feitos+' de '+total+' horários lançados';
+    const titulo = (tipo==='FERIADO' ? nomeFeriado(iso)+' · ' : '') + feitos+' de '+total+' horários lançados';
     html += `<div class="${cls.join(' ')}" data-iso="${iso}" title="${titulo}">${d}${st?`<span class="st ${st}"></span>`:''}</div>`;
   }
   grid.innerHTML = html;
@@ -559,14 +545,17 @@ function updateDateBadges(){
   badgeDuFds.textContent = tipo === 'DU' ? 'Dia útil' : (tipo === 'FERIADO' ? 'Feriado (FDS)' : 'Fim de semana');
   badgeDuFds.className = 'badge ' + (tipo === 'DU' ? 'du' : (tipo === 'FERIADO' ? 'feriado' : 'fds'));
   badgeDuFds.style.display = '';
-  const nome = nomeFeriado(fData.value);
+  const nome = tipo === 'FERIADO' ? nomeFeriado(fData.value) : null;
   badgeFeriado.textContent = nome || '';
   badgeFeriado.style.display = nome ? '' : 'none';
 }
 
 function buildDiaTableRows(){
-  const schedule = [...scheduleDe(fData.value)]
-    .sort((a,b)=>toMinutes(a.horario)-toMinutes(b.horario));
+  const base = scheduleDe(fData.value);
+  // Dia útil em ordem de horário; fim de semana/feriado na mesma ordem da planilha
+  const schedule = tipoDia(fData.value) === 'DU'
+    ? [...base].sort((a,b)=>toMinutes(a.horario)-toMinutes(b.horario))
+    : base;
   diaTableBody.innerHTML = schedule.map(item=>{
     return `<tr data-horario="${item.horario}" data-sentido="${item.sentido}">
       <td class="horario-label">${item.horario}</td>
@@ -687,7 +676,7 @@ function mostrarRevisao(items){
     </tr>`;
   }).join('');
   document.querySelector('#revisaoCard h2').firstChild.textContent =
-    'Revisão do dia ' + formatBR(fData.value) + (nomeFeriado(fData.value) ? ' (feriado)' : '');
+    'Revisão do dia ' + formatBR(fData.value) + (tipoDia(fData.value)==='FERIADO' ? ' (feriado)' : '');
   document.getElementById('editarCard').style.display = 'none';
   document.getElementById('revisaoCard').style.display = '';
   window.scrollTo({top:0, behavior:'smooth'});
