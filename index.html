@@ -166,6 +166,29 @@
   #diaTable .rowTotal{font-weight:700; color:var(--navy); text-align:right;}
   #diaTable tr.linha-preenchida{background:#fbf8f0;}
   #diaTable td.horario-label{font-weight:700; color:var(--navy); font-family:'Manrope',sans-serif;}
+  #diaTable tr.linha-travada{background:#eef3f4; color:var(--muted);}
+  #diaTable tr.linha-travada .rowCount{background:#eef3f4; border-color:#d5e0e3; color:var(--muted); cursor:not-allowed;}
+  .tag-lancado{display:inline-block; margin-left:6px; padding:2px 7px; border-radius:6px; background:#e3f1ee; color:var(--good); font-size:0.68rem; font-weight:700; font-family:'Inter',sans-serif;}
+  .badge.feriado{background:#f3e3f7; color:#7a3d8c;}
+
+  /* ---------- Calendário ---------- */
+  .cal{max-width:430px; border:1.5px solid var(--sand-line); border-radius:12px; padding:12px; background:var(--white);}
+  .cal-head{display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;}
+  .cal-head .mes{font-family:'Manrope',sans-serif; font-weight:800; color:var(--navy); text-transform:capitalize;}
+  .cal-head button{border:none; background:var(--sand); color:var(--navy); width:34px; height:34px; border-radius:8px; font-size:1rem; cursor:pointer;}
+  .cal-head button:disabled{opacity:0.35; cursor:default;}
+  .cal-grid{display:grid; grid-template-columns:repeat(7,1fr); gap:4px;}
+  .cal-grid .dow{font-size:0.68rem; font-weight:700; color:var(--muted); text-align:center; padding:4px 0; text-transform:uppercase;}
+  .cal-day{position:relative; border:1.5px solid transparent; border-radius:8px; padding:8px 0 12px; text-align:center; font-weight:700; font-size:0.9rem; cursor:pointer; background:#e3f1ee; color:var(--good); font-family:'Manrope',sans-serif;}
+  .cal-day.fds{background:#fbe9e2; color:var(--coral-dark);}
+  .cal-day.feriado{background:#f3e3f7; color:#7a3d8c;}
+  .cal-day.futuro{opacity:0.35; cursor:not-allowed;}
+  .cal-day.sel{border-color:var(--navy); box-shadow:0 0 0 2px rgba(13,43,62,0.15);}
+  .cal-day .st{position:absolute; left:50%; bottom:3px; transform:translateX(-50%); width:6px; height:6px; border-radius:50%;}
+  .cal-day .st.completo{background:var(--good);}
+  .cal-day .st.parcial{background:var(--coral);}
+  .cal-legend{display:flex; flex-wrap:wrap; gap:10px; margin-top:10px; font-size:0.72rem; color:var(--muted);}
+  .cal-legend i{display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:4px; vertical-align:-1px;}
 
 </style>
 </head>
@@ -191,13 +214,29 @@
 
       <div class="row">
         <div class="field">
-          <label>Data</label>
-          <input type="date" id="fData">
+          <label>Escolha o dia</label>
+          <input type="hidden" id="fData">
+          <div class="cal" id="cal">
+            <div class="cal-head">
+              <button type="button" id="calPrev" aria-label="Mês anterior">◀</button>
+              <span class="mes" id="calMes"></span>
+              <button type="button" id="calNext" aria-label="Próximo mês">▶</button>
+            </div>
+            <div class="cal-grid" id="calGrid"></div>
+            <div class="cal-legend">
+              <span><i style="background:#e3f1ee"></i>Dia útil</span>
+              <span><i style="background:#fbe9e2"></i>Fim de semana</span>
+              <span><i style="background:#f3e3f7"></i>Feriado</span>
+              <span><i style="background:var(--good);border-radius:50%"></i>Todos lançados</span>
+              <span><i style="background:var(--coral);border-radius:50%"></i>Faltam horários</span>
+            </div>
+          </div>
         </div>
       </div>
       <div class="badge-row" style="margin-bottom:20px;">
         <span class="badge dia" id="badgeDia">—</span>
         <span class="badge du" id="badgeDuFds" style="display:none;">DU</span>
+        <span class="badge feriado" id="badgeFeriado" style="display:none;"></span>
         <span style="font-size:0.78rem;color:var(--muted);" id="diaStatusMsg"></span>
       </div>
 
@@ -248,12 +287,23 @@
 <div class="toast" id="toast"></div>
 
 <script>
-const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxPPTc04wIULWechn7Mz0vRMOGY5Fi3upreF6U8jUKFPHVGq7u2NfvDBAg7FhflQVvj/exec';
-const DU_SCHEDULE = [
+const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzRIxHcyUBbECTmclh6PofE-DkTYhZgTb2TiASlD8KMJyLj-vCNNUUtgC6T5j8NpP6q/exec';
+const DU_SCHEDULE = [ // na mesma ordem da planilha de balanço
+  {horario:'05:00', sentido:'Volta (Costa/Lagoa)'},
+  {horario:'05:45', sentido:'Volta (Costa/Lagoa)'},
+  {horario:'06:30', sentido:'Volta (Costa/Lagoa)'},
+  {horario:'07:00', sentido:'Volta (Costa/Lagoa)'},
   {horario:'07:10', sentido:'Ida (Lagoa/Costa)'},
+  {horario:'07:45', sentido:'Volta (Costa/Lagoa)'},
   {horario:'08:10', sentido:'Ida (Lagoa/Costa)'},
+  {horario:'08:30', sentido:'Volta (Costa/Lagoa)'},
+  {horario:'09:30', sentido:'Volta (Costa/Lagoa)'},
   {horario:'09:40', sentido:'Ida (Lagoa/Costa)'},
+  {horario:'11:00', sentido:'Volta (Costa/Lagoa)'},
+  {horario:'11:45', sentido:'Volta (Costa/Lagoa)'},
+  {horario:'13:00', sentido:'Volta (Costa/Lagoa)'},
   {horario:'14:20', sentido:'Ida (Lagoa/Costa)'},
+  {horario:'14:00', sentido:'Volta (Costa/Lagoa)'},
   {horario:'15:10', sentido:'Ida (Lagoa/Costa)'},
   {horario:'16:15', sentido:'Ida (Lagoa/Costa)'},
   {horario:'17:10', sentido:'Ida (Lagoa/Costa)'},
@@ -263,37 +313,81 @@ const DU_SCHEDULE = [
   {horario:'19:40', sentido:'Ida (Lagoa/Costa)'},
   {horario:'20:30', sentido:'Ida (Lagoa/Costa)'},
   {horario:'21:30', sentido:'Ida (Lagoa/Costa)'},
+  {horario:'21:30', sentido:'Volta (Costa/Lagoa)'},
   {horario:'22:40', sentido:'Ida (Lagoa/Costa)'},
-  {horario:'23:30', sentido:'Ida (Lagoa/Costa)'},
-  {horario:'05:00', sentido:'Volta (Costa/Lagoa)'},
-  {horario:'05:45', sentido:'Volta (Costa/Lagoa)'},
-  {horario:'06:30', sentido:'Volta (Costa/Lagoa)'},
-  {horario:'07:00', sentido:'Volta (Costa/Lagoa)'},
-  {horario:'07:45', sentido:'Volta (Costa/Lagoa)'},
-  {horario:'08:30', sentido:'Volta (Costa/Lagoa)'},
-  {horario:'09:30', sentido:'Volta (Costa/Lagoa)'},
-  {horario:'11:00', sentido:'Volta (Costa/Lagoa)'},
-  {horario:'11:45', sentido:'Volta (Costa/Lagoa)'},
-  {horario:'13:00', sentido:'Volta (Costa/Lagoa)'},
-  {horario:'14:00', sentido:'Volta (Costa/Lagoa)'},
-  {horario:'21:30', sentido:'Volta (Costa/Lagoa)'}
+  {horario:'23:30', sentido:'Ida (Lagoa/Costa)'}
 ];
-const FDS_SCHEDULE = [
+// Grade usada em TODO feriado (informada pela cooperativa)
+const FERIADO_SCHEDULE = [ // na mesma ordem da planilha de balanço
+  {horario:'06:00', sentido:'Volta (Costa/Lagoa)'},
   {horario:'08:00', sentido:'Ida (Lagoa/Costa)'},
-  {horario:'09:00', sentido:'Ida (Lagoa/Costa)'},
+  {horario:'07:15', sentido:'Volta (Costa/Lagoa)'},
+  {horario:'08:00', sentido:'Volta (Costa/Lagoa)'},
+  {horario:'10:00', sentido:'Ida (Lagoa/Costa)'},
+  {horario:'09:40', sentido:'Volta (Costa/Lagoa)'},
+  {horario:'10:30', sentido:'Volta (Costa/Lagoa)'},
+  {horario:'11:30', sentido:'Volta (Costa/Lagoa)'},
   {horario:'16:00', sentido:'Ida (Lagoa/Costa)'},
   {horario:'17:10', sentido:'Ida (Lagoa/Costa)'},
   {horario:'18:40', sentido:'Ida (Lagoa/Costa)'},
   {horario:'20:00', sentido:'Ida (Lagoa/Costa)'},
-  {horario:'22:00', sentido:'Ida (Lagoa/Costa)'},
-  {horario:'06:00', sentido:'Volta (Costa/Lagoa)'},
-  {horario:'07:15', sentido:'Volta (Costa/Lagoa)'},
-  {horario:'08:00', sentido:'Volta (Costa/Lagoa)'},
-  {horario:'09:40', sentido:'Volta (Costa/Lagoa)'},
-  {horario:'10:30', sentido:'Volta (Costa/Lagoa)'},
-  {horario:'11:30', sentido:'Volta (Costa/Lagoa)'},
-  {horario:'21:00', sentido:'Volta (Costa/Lagoa)'}
+  {horario:'21:00', sentido:'Volta (Costa/Lagoa)'},
+  {horario:'22:00', sentido:'Ida (Lagoa/Costa)'}
 ];
+const FDS_SCHEDULE = FERIADO_SCHEDULE; // sábado e domingo usam a mesma grade do feriado
+
+// ---------- Feriados (mesma lista da aba CRONOGRAMA da planilha de balanço) ----------
+// Datas fixas (MM-DD)
+const FERIADOS_FIXOS = {
+  '01-01':'Confraternização Universal',
+  '03-23':'Aniversário de Florianópolis',
+  '04-21':'Tiradentes',
+  '05-01':'Dia do Trabalho',
+  '09-07':'Independência do Brasil',
+  '10-12':'Nossa Senhora Aparecida',
+  '11-02':'Finados',
+  '11-15':'Proclamação da República',
+  '11-20':'Dia da Consciência Negra',
+  '12-25':'Natal'
+};
+// Domingo de Páscoa (algoritmo de Meeus/Jones/Butcher)
+function pascoa(ano){
+  const a=ano%19, b=Math.floor(ano/100), c=ano%100, d=Math.floor(b/4), e=b%4;
+  const f=Math.floor((b+8)/25), g=Math.floor((b-f+1)/3), h=(19*a+b-d-g+15)%30;
+  const i=Math.floor(c/4), k=c%4, l=(32+2*e+2*i-h-k)%7, m=Math.floor((a+11*h+22*l)/451);
+  const mes=Math.floor((h+l-7*m+114)/31), dia=((h+l-7*m+114)%31)+1;
+  return new Date(ano, mes-1, dia);
+}
+const _feriadosCache = {};
+function feriadosDoAno(ano){
+  if(_feriadosCache[ano]) return _feriadosCache[ano];
+  const mapa = {};
+  Object.keys(FERIADOS_FIXOS).forEach(md=>{ mapa[ano+'-'+md] = FERIADOS_FIXOS[md]; });
+  const p = pascoa(ano);
+  const desloc = (dias, nome)=>{ const d=new Date(p); d.setDate(d.getDate()+dias); mapa[toISODate(d)] = nome; };
+  // Carnaval: só segunda e terça viram feriado (sábado e domingo continuam fim de semana)
+  desloc(-48,'Carnaval');
+  desloc(-47,'Carnaval');
+  desloc(-2,'Sexta-feira Santa');
+  desloc(60,'Corpus Christi');
+  _feriadosCache[ano] = mapa;
+  return mapa;
+}
+function nomeFeriado(s){
+  return feriadosDoAno(parseISODate(s).getFullYear())[s] || null;
+}
+// 'DU', 'FDS' ou 'FERIADO'
+// Feriado só conta de segunda a sexta; sábado e domingo continuam fim de semana.
+function tipoDia(s){
+  const dow = parseISODate(s).getDay();
+  if(dow === 0 || dow === 6) return 'FDS';
+  return nomeFeriado(s) ? 'FERIADO' : 'DU';
+}
+function scheduleDe(s){
+  const t = tipoDia(s);
+  return t === 'FERIADO' ? FERIADO_SCHEDULE : (t === 'FDS' ? FDS_SCHEDULE : DU_SCHEDULE);
+}
+
 const DIAS_SEMANA = ['domingo','segunda-feira','terça-feira','quarta-feira','quinta-feira','sexta-feira','sábado'];
 const COUNT_FIELDS = [
   {id:'cMorador', key:'morador', label:'Morador'},
@@ -318,11 +412,11 @@ function formatBR(s){
   return d+'/'+m+'/'+y;
 }
 function diaSemanaDe(s){
+  if(tipoDia(s) === 'FERIADO') return 'feriado';
   return DIAS_SEMANA[parseISODate(s).getDay()];
 }
 function duFdsDe(s){
-  const dow = parseISODate(s).getDay();
-  return (dow === 0 || dow === 6) ? 'FDS' : 'DU';
+  return tipoDia(s) === 'DU' ? 'DU' : 'FDS';
 }
 
 function showToast(msg, isError){
@@ -330,7 +424,7 @@ function showToast(msg, isError){
   t.textContent = msg;
   t.style.background = isError ? 'var(--bad)' : 'var(--navy)';
   t.classList.add('show');
-  setTimeout(()=>t.classList.remove('show'), 2600);
+  setTimeout(()=>t.classList.remove('show'), 4500);
 }
 
 // ---------- Armazenamento (Google Sheets via Apps Script) ----------
@@ -338,9 +432,19 @@ async function listEntriesByDateRemote(dateISO){
   try{
     const res = await fetch(APPS_SCRIPT_URL + '?action=listByDate&date=' + encodeURIComponent(dateISO));
     const data = await res.json();
-    return Array.isArray(data) ? data : [];
+    return Array.isArray(data) ? data : null;
   }catch(e){
-    return [];
+    return null; // null = não conseguiu consultar (diferente de "dia vazio")
+  }
+}
+// Quantos horários já foram lançados em cada dia do mês: {'2026-11-03': 27, ...}
+async function statusDoMesRemote(ano, mes){
+  try{
+    const res = await fetch(APPS_SCRIPT_URL + '?action=statusByMonth&month=' + ano + '-' + pad(mes+1));
+    const data = await res.json();
+    return (data && typeof data === 'object' && !Array.isArray(data) && !data.error) ? data : {};
+  }catch(e){
+    return {};
   }
 }
 async function upsertDayRemote(dateISO, items){
@@ -351,32 +455,104 @@ async function upsertDayRemote(dateISO, items){
       body: JSON.stringify({action:'upsertDay', data: dateISO, items})
     });
     const data = await res.json();
-    return {ok: !!data.ok, error: data.error || null};
+    return {ok: !!data.ok, error: data.error || null, duplicados: data.duplicados || []};
   }catch(e){
-    return {ok: false, error: null};
+    return {ok: false, error: null, duplicados: []};
   }
 }
+// Normaliza "7:10", "07:10:00" etc. para "07:10"
+function normHora(h){
+  const m = String(h||'').match(/(\d{1,2}):(\d{2})/);
+  return m ? pad(m[1])+':'+m[2] : String(h||'');
+}
+function chave(horario, sentido){ return normHora(horario)+'|'+sentido; }
 
-// ---------- Novo Lançamento: grade do dia ----------
+// ---------- Calendário ----------
 const fData = document.getElementById('fData');
 const badgeDia = document.getElementById('badgeDia');
 const badgeDuFds = document.getElementById('badgeDuFds');
+const badgeFeriado = document.getElementById('badgeFeriado');
 const diaStatusMsg = document.getElementById('diaStatusMsg');
 const diaTableBody = document.getElementById('diaTableBody');
+const MESES = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+let calAno, calMes, calStatus = {};
+let diaCarregado = false; // só deixa enviar depois de confirmar o que já foi lançado
 
-function updateDateBadges(){
-  if(!fData.value) return;
-  const dia = diaSemanaDe(fData.value);
-  const duFds = duFdsDe(fData.value);
-  badgeDia.textContent = dia.charAt(0).toUpperCase()+dia.slice(1);
-  badgeDuFds.textContent = duFds === 'DU' ? 'Dia útil' : 'Fim de semana';
-  badgeDuFds.className = 'badge ' + (duFds === 'DU' ? 'du' : 'fds');
-  badgeDuFds.style.display = '';
+function hojeISO(){ return toISODate(new Date()); }
+
+async function renderCalendario(buscarStatus){
+  document.getElementById('calMes').textContent = MESES[calMes] + ' ' + calAno;
+  const hoje = new Date();
+  document.getElementById('calNext').disabled =
+    (calAno > hoje.getFullYear()) || (calAno === hoje.getFullYear() && calMes >= hoje.getMonth());
+
+  const grid = document.getElementById('calGrid');
+  const primeiro = new Date(calAno, calMes, 1);
+  const diasNoMes = new Date(calAno, calMes+1, 0).getDate();
+  let html = ['D','S','T','Q','Q','S','S'].map(d=>`<div class="dow">${d}</div>`).join('');
+  for(let i=0;i<primeiro.getDay();i++) html += '<div></div>';
+  const hojeS = hojeISO();
+  for(let d=1; d<=diasNoMes; d++){
+    const iso = calAno+'-'+pad(calMes+1)+'-'+pad(d);
+    const tipo = tipoDia(iso);
+    const cls = ['cal-day'];
+    if(tipo==='FDS') cls.push('fds');
+    if(tipo==='FERIADO') cls.push('feriado');
+    if(iso > hojeS) cls.push('futuro');
+    if(iso === fData.value) cls.push('sel');
+    const total = scheduleDe(iso).length;
+    const feitos = calStatus[iso] || 0;
+    const st = feitos >= total ? 'completo' : (feitos > 0 ? 'parcial' : '');
+    const titulo = (tipo==='FERIADO' ? nomeFeriado(iso)+' · ' : '') + feitos+' de '+total+' horários lançados';
+    html += `<div class="${cls.join(' ')}" data-iso="${iso}" title="${titulo}">${d}${st?`<span class="st ${st}"></span>`:''}</div>`;
+  }
+  grid.innerHTML = html;
+  grid.querySelectorAll('.cal-day:not(.futuro)').forEach(el=>{
+    el.addEventListener('click', ()=> selecionarDia(el.dataset.iso));
+  });
+
+  if(buscarStatus){
+    const ano = calAno, mes = calMes;
+    const st = await statusDoMesRemote(ano, mes);
+    if(ano === calAno && mes === calMes){ calStatus = st; renderCalendario(false); }
+  }
+}
+function mudarMes(delta){
+  calMes += delta;
+  if(calMes < 0){ calMes = 11; calAno--; }
+  if(calMes > 11){ calMes = 0; calAno++; }
+  calStatus = {};
+  renderCalendario(true);
+}
+document.getElementById('calPrev').addEventListener('click', ()=>mudarMes(-1));
+document.getElementById('calNext').addEventListener('click', ()=>mudarMes(1));
+
+function selecionarDia(iso){
+  if(iso > hojeISO()){ showToast('Não é possível lançar um dia que ainda não chegou.', true); return; }
+  fData.value = iso;
+  mostrarEdicao();
+  renderCalendario(false);
+  updateDateBadges();
+  loadDayIntoTable();
 }
 
-function buildDiaTableRows(duFds){
-  const schedule = [...(duFds === 'FDS' ? FDS_SCHEDULE : DU_SCHEDULE)]
-    .sort((a,b)=>toMinutes(a.horario)-toMinutes(b.horario));
+// ---------- Novo Lançamento: grade do dia ----------
+function updateDateBadges(){
+  if(!fData.value) return;
+  const tipo = tipoDia(fData.value);
+  const dow = DIAS_SEMANA[parseISODate(fData.value).getDay()];
+  badgeDia.textContent = formatBR(fData.value) + ' · ' + dow.charAt(0).toUpperCase()+dow.slice(1);
+  badgeDuFds.textContent = tipo === 'DU' ? 'Dia útil' : (tipo === 'FERIADO' ? 'Feriado (FDS)' : 'Fim de semana');
+  badgeDuFds.className = 'badge ' + (tipo === 'DU' ? 'du' : (tipo === 'FERIADO' ? 'feriado' : 'fds'));
+  badgeDuFds.style.display = '';
+  const nome = tipo === 'FERIADO' ? nomeFeriado(fData.value) : null;
+  badgeFeriado.textContent = nome || '';
+  badgeFeriado.style.display = nome ? '' : 'none';
+}
+
+function buildDiaTableRows(){
+  const base = scheduleDe(fData.value);
+  const schedule = base; // na mesma ordem da planilha de balanço
   diaTableBody.innerHTML = schedule.map(item=>{
     return `<tr data-horario="${item.horario}" data-sentido="${item.sentido}">
       <td class="horario-label">${item.horario}</td>
@@ -403,35 +579,59 @@ function recalcRowTotal(row){
   return total;
 }
 
+function travarLinha(row){
+  row.classList.add('linha-travada');
+  row.dataset.travada = '1';
+  row.querySelectorAll('.rowCount').forEach(el=>{ el.disabled = true; });
+  const lbl = row.querySelector('.horario-label');
+  if(!lbl.querySelector('.tag-lancado')) lbl.insertAdjacentHTML('beforeend','<span class="tag-lancado">✓ já lançado</span>');
+}
+
+let _cargaAtual = 0;
 async function loadDayIntoTable(){
   if(!fData.value) return;
-  const duFds = duFdsDe(fData.value);
+  const carga = ++_cargaAtual;
+  diaCarregado = false;
   diaStatusMsg.textContent = 'Carregando lançamentos do dia...';
-  buildDiaTableRows(duFds);
+  buildDiaTableRows();
   const dayEntries = await listEntriesByDateRemote(fData.value);
+  if(carga !== _cargaAtual) return; // usuário já trocou de dia
 
+  if(dayEntries === null){
+    diaStatusMsg.textContent = 'Não foi possível consultar o que já foi lançado. Verifique a internet e escolha o dia de novo.';
+    diaTableBody.querySelectorAll('.rowCount').forEach(el=>{ el.disabled = true; });
+    return;
+  }
+
+  let travadas = 0;
   dayEntries.forEach(entry=>{
-    const row = diaTableBody.querySelector(`tr[data-horario="${entry.horario}"][data-sentido="${entry.sentido}"]`);
+    const k = chave(entry.horario, entry.sentido);
+    const row = [...diaTableBody.querySelectorAll('tr')].find(r => chave(r.dataset.horario, r.dataset.sentido) === k);
     if(!row) return;
     COUNT_FIELDS.forEach(f=>{
       const input = row.querySelector(`.rowCount[data-field="${f.key}"]`);
       if(input) input.value = entry[f.key] || 0;
     });
     recalcRowTotal(row);
+    travarLinha(row);
+    travadas++;
   });
-  diaStatusMsg.textContent = dayEntries.length
-    ? `${dayEntries.length} horário(s) já registrados nesse dia.`
-    : 'Nenhum horário registrado ainda nesse dia.';
-}
+  diaCarregado = true;
 
-fData.addEventListener('change', ()=>{
-  updateDateBadges();
-  loadDayIntoTable();
-});
+  const total = diaTableBody.querySelectorAll('tr').length;
+  calStatus[fData.value] = travadas;
+  renderCalendario(false);
+  diaStatusMsg.textContent = travadas === 0
+    ? 'Nenhum horário lançado ainda nesse dia.'
+    : (travadas >= total
+        ? 'Todos os horários desse dia já foram lançados.'
+        : `${travadas} de ${total} horários já lançados (travados). Preencha só os que faltam.`);
+}
 
 function collectItems(){
   const items = [];
   diaTableBody.querySelectorAll('tr').forEach(row=>{
+    if(row.dataset.travada) return; // já lançado — não envia de novo
     const horario = row.dataset.horario;
     const sentido = row.dataset.sentido;
     const counts = {};
@@ -443,7 +643,7 @@ function collectItems(){
       total += v;
     });
     if(total === 0) return; // horário ainda não preenchido — pula, pode ser feito depois
-    const entry = {
+    items.push({
       id: Date.now().toString(36)+Math.random().toString(36).slice(2,7)+'-'+horario.replace(':',''),
       data: fData.value,
       diaSemana: diaSemanaDe(fData.value),
@@ -453,8 +653,7 @@ function collectItems(){
       criadoEm: new Date().toISOString(),
       ...counts,
       total
-    };
-    items.push(entry);
+    });
   });
   return items;
 }
@@ -473,17 +672,20 @@ function mostrarRevisao(items){
       <td class="num" style="font-weight:700">${e.total}</td>
     </tr>`;
   }).join('');
+  document.querySelector('#revisaoCard h2').firstChild.textContent =
+    'Revisão do dia ' + formatBR(fData.value) + (tipoDia(fData.value)==='FERIADO' ? ' (feriado)' : '');
   document.getElementById('editarCard').style.display = 'none';
   document.getElementById('revisaoCard').style.display = '';
   window.scrollTo({top:0, behavior:'smooth'});
 }
 
 document.getElementById('btnRevisarDia').addEventListener('click', ()=>{
-  if(!fData.value){ showToast('Selecione uma data.', true); return; }
+  if(!fData.value){ showToast('Escolha um dia no calendário.', true); return; }
+  if(!diaCarregado){ showToast('Aguarde carregar os horários já lançados desse dia.', true); return; }
 
   const items = collectItems();
   if(items.length === 0){
-    showToast('Preencha a quantidade de passageiros de pelo menos um horário antes de continuar.', true);
+    showToast('Preencha a quantidade de passageiros de pelo menos um horário que ainda não foi lançado.', true);
     return;
   }
 
@@ -504,7 +706,12 @@ document.getElementById('btnConfirmarSalvar').addEventListener('click', async ()
   if(resultado.ok){
     btn.disabled = false;
     btn.textContent = '✓ Confirmar e salvar o dia';
-    showToast(`Dia salvo com sucesso! (${items.length} horário${items.length>1?'s':''})`);
+    const salvos = items.length - resultado.duplicados.length;
+    if(resultado.duplicados.length){
+      showToast(`${salvos} horário(s) salvos. ${resultado.duplicados.length} já tinham sido lançados por outra pessoa e foram ignorados.`, true);
+    }else{
+      showToast(`Dia salvo com sucesso! (${salvos} horário${salvos>1?'s':''})`);
+    }
     mostrarEdicao();
     await loadDayIntoTable();
     return;
@@ -518,13 +725,11 @@ document.getElementById('btnConfirmarSalvar').addEventListener('click', async ()
   }
 
   // A resposta não chegou (erro de rede/conexão), mas o Google pode ter
-  // recebido e gravado mesmo assim. Antes de deixar tentar de novo (o que
-  // criaria duplicidade), confere direto na planilha se os dados já estão lá.
+  // recebido e gravado mesmo assim. Confere direto na planilha antes de
+  // deixar tentar de novo.
   btn.textContent = 'Conferindo se já foi salvo...';
-  const verificacao = await listEntriesByDateRemote(fData.value);
-  const jaSalvou = items.every(it => verificacao.some(v =>
-    v.horario === it.horario && v.sentido === it.sentido && Number(v.total) === it.total
-  ));
+  const verificacao = await listEntriesByDateRemote(fData.value) || [];
+  const jaSalvou = items.every(it => verificacao.some(v => chave(v.horario, v.sentido) === chave(it.horario, it.sentido)));
   btn.disabled = false;
   btn.textContent = '✓ Confirmar e salvar o dia';
 
@@ -546,7 +751,10 @@ function toMinutes(h){
 // ---------- Init ----------
 function init(){
   const today = new Date();
+  calAno = today.getFullYear();
+  calMes = today.getMonth();
   fData.value = toISODate(today);
+  renderCalendario(true);
   updateDateBadges();
   loadDayIntoTable();
 }
