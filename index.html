@@ -213,6 +213,8 @@
   <section id="tab-novo">
     <div class="card" id="editarCard">
       <h2>Registrar viagens do dia</h2>
+      <div class="alerta-dup show" id="avisoPausa" style="display:none;"><b>⏸ Lançamentos pausados por alguns minutos</b>
+        Estamos fazendo uma correção na planilha. Anote os números e lance mais tarde. Nada foi perdido do que você ainda não enviou.</div>
 
       <div class="row">
         <div class="field">
@@ -290,6 +292,8 @@
 <div class="toast" id="toast"></div>
 
 <script>
+// true = bloqueia o envio (manutenção da planilha)
+const LANCAMENTOS_PAUSADOS = true;
 const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzRIxHcyUBbECTmclh6PofE-DkTYhZgTb2TiASlD8KMJyLj-vCNNUUtgC6T5j8NpP6q/exec';
 const DU_SCHEDULE = [ // na mesma ordem da planilha de balanço
   {horario:'05:00', sentido:'Volta (Costa/Lagoa)'},
@@ -684,7 +688,14 @@ function mostrarRevisao(items){
   window.scrollTo({top:0, behavior:'smooth'});
 }
 
+if(LANCAMENTOS_PAUSADOS){
+  document.getElementById('avisoPausa').style.display = 'block';
+  document.getElementById('btnRevisarDia').disabled = true;
+  document.getElementById('btnConfirmarSalvar').disabled = true;
+}
+
 document.getElementById('btnRevisarDia').addEventListener('click', ()=>{
+  if(LANCAMENTOS_PAUSADOS){ showToast('Lançamentos pausados para manutenção. Tente mais tarde.', true); return; }
   if(!fData.value){ showToast('Escolha um dia no calendário.', true); return; }
   if(!diaCarregado){ showToast('Aguarde carregar os horários já lançados desse dia.', true); return; }
 
@@ -715,6 +726,7 @@ function esconderAlertaDuplicado(){
 }
 
 document.getElementById('btnConfirmarSalvar').addEventListener('click', async ()=>{
+  if(LANCAMENTOS_PAUSADOS){ showToast('Lançamentos pausados para manutenção. Tente mais tarde.', true); return; }
   const items = collectItems();
   const btn = document.getElementById('btnConfirmarSalvar');
   btn.disabled = true;
