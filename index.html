@@ -288,11 +288,22 @@
 
 <script>
 const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxPPTc04wIULWechn7Mz0vRMOGY5Fi3upreF6U8jUKFPHVGq7u2NfvDBAg7FhflQVvj/exec';
-const DU_SCHEDULE = [
+const DU_SCHEDULE = [ // na mesma ordem da planilha de balanço
+  {horario:'05:00', sentido:'Volta (Costa/Lagoa)'},
+  {horario:'05:45', sentido:'Volta (Costa/Lagoa)'},
+  {horario:'06:30', sentido:'Volta (Costa/Lagoa)'},
+  {horario:'07:00', sentido:'Volta (Costa/Lagoa)'},
   {horario:'07:10', sentido:'Ida (Lagoa/Costa)'},
+  {horario:'07:45', sentido:'Volta (Costa/Lagoa)'},
   {horario:'08:10', sentido:'Ida (Lagoa/Costa)'},
+  {horario:'08:30', sentido:'Volta (Costa/Lagoa)'},
+  {horario:'09:30', sentido:'Volta (Costa/Lagoa)'},
   {horario:'09:40', sentido:'Ida (Lagoa/Costa)'},
+  {horario:'11:00', sentido:'Volta (Costa/Lagoa)'},
+  {horario:'11:45', sentido:'Volta (Costa/Lagoa)'},
+  {horario:'13:00', sentido:'Volta (Costa/Lagoa)'},
   {horario:'14:20', sentido:'Ida (Lagoa/Costa)'},
+  {horario:'14:00', sentido:'Volta (Costa/Lagoa)'},
   {horario:'15:10', sentido:'Ida (Lagoa/Costa)'},
   {horario:'16:15', sentido:'Ida (Lagoa/Costa)'},
   {horario:'17:10', sentido:'Ida (Lagoa/Costa)'},
@@ -302,20 +313,9 @@ const DU_SCHEDULE = [
   {horario:'19:40', sentido:'Ida (Lagoa/Costa)'},
   {horario:'20:30', sentido:'Ida (Lagoa/Costa)'},
   {horario:'21:30', sentido:'Ida (Lagoa/Costa)'},
+  {horario:'21:30', sentido:'Volta (Costa/Lagoa)'},
   {horario:'22:40', sentido:'Ida (Lagoa/Costa)'},
-  {horario:'23:30', sentido:'Ida (Lagoa/Costa)'},
-  {horario:'05:00', sentido:'Volta (Costa/Lagoa)'},
-  {horario:'05:45', sentido:'Volta (Costa/Lagoa)'},
-  {horario:'06:30', sentido:'Volta (Costa/Lagoa)'},
-  {horario:'07:00', sentido:'Volta (Costa/Lagoa)'},
-  {horario:'07:45', sentido:'Volta (Costa/Lagoa)'},
-  {horario:'08:30', sentido:'Volta (Costa/Lagoa)'},
-  {horario:'09:30', sentido:'Volta (Costa/Lagoa)'},
-  {horario:'11:00', sentido:'Volta (Costa/Lagoa)'},
-  {horario:'11:45', sentido:'Volta (Costa/Lagoa)'},
-  {horario:'13:00', sentido:'Volta (Costa/Lagoa)'},
-  {horario:'14:00', sentido:'Volta (Costa/Lagoa)'},
-  {horario:'21:30', sentido:'Volta (Costa/Lagoa)'}
+  {horario:'23:30', sentido:'Ida (Lagoa/Costa)'}
 ];
 // Grade usada em TODO feriado (informada pela cooperativa)
 const FERIADO_SCHEDULE = [ // na mesma ordem da planilha de balanço
@@ -552,10 +552,7 @@ function updateDateBadges(){
 
 function buildDiaTableRows(){
   const base = scheduleDe(fData.value);
-  // Dia útil em ordem de horário; fim de semana/feriado na mesma ordem da planilha
-  const schedule = tipoDia(fData.value) === 'DU'
-    ? [...base].sort((a,b)=>toMinutes(a.horario)-toMinutes(b.horario))
-    : base;
+  const schedule = base; // na mesma ordem da planilha de balanço
   diaTableBody.innerHTML = schedule.map(item=>{
     return `<tr data-horario="${item.horario}" data-sentido="${item.sentido}">
       <td class="horario-label">${item.horario}</td>
