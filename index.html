@@ -90,8 +90,8 @@
   .field input:focus, .field select:focus{outline:none; border-color:var(--teal);}
   .badge-row{display:flex; gap:8px; align-items:center; margin-top:2px;}
   .badge{padding:5px 11px; border-radius:7px; font-size:0.78rem; font-weight:700;}
-  .badge.du{background:#e3f1ee; color:var(--good);}
-  .badge.fds{background:#fbe9e2; color:var(--coral-dark);}
+  .badge.du{background:#ffffff; color:var(--navy); border:2px solid #9fb3bd;}
+  .badge.fds{background:#1f6fd1; color:#ffffff;}
   .badge.dia{background:var(--sand); color:var(--navy);}
 
   .counts-grid{
@@ -169,7 +169,7 @@
   #diaTable tr.linha-travada{background:#eef3f4; color:var(--muted);}
   #diaTable tr.linha-travada .rowCount{background:#eef3f4; border-color:#d5e0e3; color:var(--muted); cursor:not-allowed;}
   .tag-lancado{display:inline-block; margin-left:6px; padding:2px 7px; border-radius:6px; background:#e3f1ee; color:var(--good); font-size:0.68rem; font-weight:700; font-family:'Inter',sans-serif;}
-  .badge.feriado{background:#f3e3f7; color:#7a3d8c;}
+  .badge.feriado{background:#c0262d; color:#ffffff;}
 
   /* ---------- Calendário ---------- */
   .cal{max-width:430px; border:1.5px solid var(--sand-line); border-radius:12px; padding:12px; background:var(--white);}
@@ -179,16 +179,17 @@
   .cal-head button:disabled{opacity:0.35; cursor:default;}
   .cal-grid{display:grid; grid-template-columns:repeat(7,1fr); gap:4px;}
   .cal-grid .dow{font-size:0.68rem; font-weight:700; color:var(--muted); text-align:center; padding:4px 0; text-transform:uppercase;}
-  .cal-day{position:relative; border:1.5px solid transparent; border-radius:8px; padding:8px 0 12px; text-align:center; font-weight:700; font-size:0.9rem; cursor:pointer; background:#e3f1ee; color:var(--good); font-family:'Manrope',sans-serif;}
-  .cal-day.fds{background:#fbe9e2; color:var(--coral-dark);}
-  .cal-day.feriado{background:#f3e3f7; color:#7a3d8c;}
-  .cal-day.futuro{opacity:0.35; cursor:not-allowed;}
-  .cal-day.sel{border-color:var(--navy); box-shadow:0 0 0 2px rgba(13,43,62,0.15);}
-  .cal-day .st{position:absolute; left:50%; bottom:3px; transform:translateX(-50%); width:6px; height:6px; border-radius:50%;}
-  .cal-day .st.completo{background:var(--good);}
-  .cal-day .st.parcial{background:var(--coral);}
-  .cal-legend{display:flex; flex-wrap:wrap; gap:10px; margin-top:10px; font-size:0.72rem; color:var(--muted);}
-  .cal-legend i{display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:4px; vertical-align:-1px;}
+  .cal-day{position:relative; border:2px solid #c9d5db; border-radius:9px; padding:9px 0 15px; text-align:center; font-weight:800; font-size:0.95rem; cursor:pointer; background:#ffffff; color:var(--navy); font-family:'Manrope',sans-serif;}
+  .cal-day.fds{background:#1f6fd1; border-color:#1f6fd1; color:#ffffff;}
+  .cal-day.feriado{background:#c0262d; border-color:#c0262d; color:#ffffff;}
+  .cal-day.futuro{opacity:0.3; cursor:not-allowed;}
+  .cal-day.sel{outline:3px solid var(--navy); outline-offset:2px;}
+  .cal-day .st{position:absolute; left:3px; right:3px; bottom:3px; border-radius:4px; font-size:0.58rem; font-weight:800; line-height:1.35; letter-spacing:0.02em;}
+  .cal-day .st.completo{background:#1e8e3e; color:#ffffff;}
+  .cal-day .st.parcial{background:#f2b705; color:#3a2a00;}
+  .cal-legend{display:grid; grid-template-columns:1fr 1fr; gap:8px 14px; margin-top:12px; padding-top:10px; border-top:1px solid #eee2cc; font-size:0.8rem; color:var(--ink); font-weight:600;}
+  .cal-legend span{display:flex; align-items:center; gap:8px;}
+  .cal-legend .amostra{display:inline-flex; align-items:center; justify-content:center; min-width:30px; height:22px; padding:0 6px; border-radius:6px; font-size:0.7rem; font-weight:800; font-family:'Manrope',sans-serif;}
 
 </style>
 </head>
@@ -224,11 +225,11 @@
             </div>
             <div class="cal-grid" id="calGrid"></div>
             <div class="cal-legend">
-              <span><i style="background:#e3f1ee"></i>Dia útil</span>
-              <span><i style="background:#fbe9e2"></i>Fim de semana</span>
-              <span><i style="background:#f3e3f7"></i>Feriado</span>
-              <span><i style="background:var(--good);border-radius:50%"></i>Todos lançados</span>
-              <span><i style="background:var(--coral);border-radius:50%"></i>Faltam horários</span>
+              <span><b class="amostra" style="background:#fff;border:2px solid #c9d5db;color:var(--navy)">12</b>Dia útil</span>
+              <span><b class="amostra" style="background:#1e8e3e;color:#fff">✓</b>Todos os horários lançados</span>
+              <span><b class="amostra" style="background:#1f6fd1;color:#fff">14</b>Sábado e domingo</span>
+              <span><b class="amostra" style="background:#f2b705;color:#3a2a00">FALTA</b>Faltam horários</span>
+              <span><b class="amostra" style="background:#c0262d;color:#fff">20</b>Feriado</span>
             </div>
           </div>
         </div>
@@ -503,8 +504,9 @@ async function renderCalendario(buscarStatus){
     const total = scheduleDe(iso).length;
     const feitos = calStatus[iso] || 0;
     const st = feitos >= total ? 'completo' : (feitos > 0 ? 'parcial' : '');
+    const stTxt = st === 'completo' ? '✓' : 'FALTA';
     const titulo = (tipo==='FERIADO' ? nomeFeriado(iso)+' · ' : '') + feitos+' de '+total+' horários lançados';
-    html += `<div class="${cls.join(' ')}" data-iso="${iso}" title="${titulo}">${d}${st?`<span class="st ${st}"></span>`:''}</div>`;
+    html += `<div class="${cls.join(' ')}" data-iso="${iso}" title="${titulo}">${d}${st?`<span class="st ${st}">${stTxt}</span>`:''}</div>`;
   }
   grid.innerHTML = html;
   grid.querySelectorAll('.cal-day:not(.futuro)').forEach(el=>{
