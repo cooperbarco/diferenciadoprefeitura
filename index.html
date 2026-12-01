@@ -216,6 +216,17 @@
       <div class="alerta-dup show" id="avisoPausa" style="display:none;"><b>⏸ Lançamentos pausados por alguns minutos</b>
         Estamos fazendo uma correção na planilha. Anote os números e lance mais tarde. Nada foi perdido do que você ainda não enviou.</div>
 
+      <div class="row" style="margin-bottom:16px;">
+        <div class="field" style="max-width:340px;">
+          <label for="fResponsavel">Quem está lançando?</label>
+          <select id="fResponsavel">
+            <option value="">— escolha seu nome —</option>
+            <option>Elizangela (Zan)</option>
+            <option>Aline Consul</option>
+            <option>Gabriel</option>
+          </select>
+        </div>
+      </div>
       <div class="row">
         <div class="field">
           <label>Escolha o dia</label>
@@ -664,6 +675,7 @@ function collectItems(){
       horario: horario,
       sentido: sentido,
       criadoEm: new Date().toISOString(),
+      responsavel: fResponsavel.value,
       ...counts,
       total
     });
@@ -686,11 +698,17 @@ function mostrarRevisao(items){
     </tr>`;
   }).join('');
   document.querySelector('#revisaoCard h2').firstChild.textContent =
-    'Revisão do dia ' + formatBR(fData.value) + (tipoDia(fData.value)==='FERIADO' ? ' (feriado)' : '');
+    'Revisão do dia ' + formatBR(fData.value) + (tipoDia(fData.value)==='FERIADO' ? ' (feriado)' : '') +
+    ' · lançado por ' + fResponsavel.value;
   document.getElementById('editarCard').style.display = 'none';
   document.getElementById('revisaoCard').style.display = '';
   window.scrollTo({top:0, behavior:'smooth'});
 }
+
+// Responsável: lembra o nome escolhido neste aparelho
+const fResponsavel = document.getElementById('fResponsavel');
+try{ const r = localStorage.getItem('responsavel'); if(r && [...fResponsavel.options].some(o=>o.value===r)) fResponsavel.value = r; }catch(e){}
+fResponsavel.addEventListener('change', ()=>{ try{ localStorage.setItem('responsavel', fResponsavel.value); }catch(e){} });
 
 if(LANCAMENTOS_PAUSADOS){
   document.getElementById('avisoPausa').style.display = 'block';
@@ -700,6 +718,7 @@ if(LANCAMENTOS_PAUSADOS){
 
 document.getElementById('btnRevisarDia').addEventListener('click', ()=>{
   if(LANCAMENTOS_PAUSADOS){ showToast('Lançamentos pausados para manutenção. Tente mais tarde.', true); return; }
+  if(!fResponsavel.value){ showToast('Escolha seu nome em "Quem está lançando?".', true); fResponsavel.focus(); return; }
   if(!fData.value){ showToast('Escolha um dia no calendário.', true); return; }
   if(!diaCarregado){ showToast('Aguarde carregar os horários já lançados desse dia.', true); return; }
 
