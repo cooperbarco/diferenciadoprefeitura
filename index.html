@@ -616,10 +616,15 @@ async function loadDayIntoTable(){
   if(!fData.value) return;
   const carga = ++_cargaAtual;
   diaCarregado = false;
-  diaStatusMsg.textContent = 'Carregando lançamentos do dia...';
+  diaStatusMsg.textContent = '⏳ Conferindo na planilha o que já foi lançado nesse dia...';
+  const btnRev = document.getElementById('btnRevisarDia');
+  btnRev.disabled = true;
+  btnRev.textContent = '⏳ Carregando o dia...';
   buildDiaTableRows();
   const dayEntries = await listEntriesByDateRemote(fData.value);
   if(carga !== _cargaAtual) return; // usuário já trocou de dia
+  btnRev.disabled = LANCAMENTOS_PAUSADOS;
+  btnRev.textContent = 'Revisar antes de enviar';
 
   if(dayEntries === null){
     diaStatusMsg.textContent = 'Não foi possível consultar o que já foi lançado. Verifique a internet e escolha o dia de novo.';
